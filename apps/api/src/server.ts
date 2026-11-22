@@ -125,6 +125,9 @@ function errorHandler(error: unknown, request: Request, response: Response, _nex
 
     console.error('API request failed', {
         error: error instanceof Error ? (error.stack ?? error.message) : String(error),
+        // An S3 HEAD error has no body, so the SDK can only say "UnknownError". The HTTP status
+        // is the one thing that tells a rejected credential (403) from a dead backend (5xx).
+        s3: s3ErrorDetail(error),
         method: request.method,
         path: request.originalUrl,
         requestId: getRequestId(),
@@ -135,6 +138,20 @@ function errorHandler(error: unknown, request: Request, response: Response, _nex
 }
 
 app.use(errorHandler);
+
+/** The HTTP-level facts an AWS SDK error carries beyond its (often useless) name and message. */
+function s3ErrorDetail(error: unknown): Record<string, unknown> | undefined {
+    if (!error || typeof error !== 'object' || !('$metadata' in error)) {
+        return undefined;
+    }
+    const metadata = error.$metadata as { httpStatusCode?: number; requestId?: string; attempts?: number } | undefined;
+    return {
+        name: 'name' in error ? error.name : undefined,
+        httpStatusCode: metadata?.httpStatusCode,
+        requestId: metadata?.requestId,
+        attempts: metadata?.attempts,
+    };
+}
 
 async function start(): Promise<void> {
     console.log('API starting');
