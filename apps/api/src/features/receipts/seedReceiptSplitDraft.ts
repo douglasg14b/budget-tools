@@ -45,24 +45,30 @@ export function seedReceiptSplitDraft(input: SeedReceiptSplitDraftInput): Receip
     if (!parsed) {
         return null;
     }
-    const namedLines = parsed.lines.filter((line) => line.name.trim());
+    const namedLines = namedReceiptLines(parsed.lines);
     if (namedLines.length === 0) {
         return null;
     }
 
-    const gatedLines = gatedSplitLines(namedLines, parsed, input.bankMilliunits);
+    const gatedLines =
+        input.extractStatus === 'gated' ? gatedSplitLines(namedLines, parsed, input.bankMilliunits) : null;
+    const source = gatedLines ? 'lines' : 'equal-shares';
     const amounts =
-        input.extractStatus === 'gated' && gatedLines
-            ? gatedLines
-            : equalShareBankMilliunits(input.bankMilliunits, namedLines.length).map((amount, index) => ({
-                  amountMilliunits: amount,
-                  memo: namedLines[index]?.name ?? null,
-              }));
+        gatedLines ??
+        equalShareBankMilliunits(input.bankMilliunits, namedLines.length).map((amount, index) => ({
+            amountMilliunits: amount,
+            memo: namedLines[index]?.name ?? null,
+        }));
 
-    if (amounts.length <= 1) {
-        return { kind: 'single', lines: amounts };
-    }
-    return { kind: 'split', lines: amounts };
+    return { kind: amounts.length <= 1 ? 'single' : 'split', source, lines: amounts };
+}
+
+/**
+ * The item lines a draft is seeded from. A `lines` draft lists these first, in this order,
+ * followed by its Tax, Discount, and Tip rows.
+ */
+export function namedReceiptLines(lines: readonly ReceiptExtractLine[]): ReceiptExtractLine[] {
+    return lines.filter((line) => line.name.trim());
 }
 
 /**
@@ -83,9 +89,13 @@ function reimbursableSplitDraft(
     }
     const shareLine = { amountMilliunits: share, memo: null, category };
     if (share === bankMilliunits) {
-        return { kind: 'single', lines: [shareLine] };
+        return { kind: 'single', source: 'reimbursable', lines: [shareLine] };
     }
-    return { kind: 'split', lines: [shareLine, { amountMilliunits: bankMilliunits - share, memo: null }] };
+    return {
+        kind: 'split',
+        source: 'reimbursable',
+        lines: [shareLine, { amountMilliunits: bankMilliunits - share, memo: null }],
+    };
 }
 
 function gatedSplitLines(

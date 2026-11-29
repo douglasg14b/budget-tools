@@ -567,6 +567,15 @@
 				],
 				"type": "object"
 			},
+			"ReceiptSplitDraftSource": {
+				"type": "string",
+				"enum": [
+					"reimbursable",
+					"lines",
+					"equal-shares"
+				],
+				"description": "Where the draft's amounts came from: the written reimbursable share, the gated line amounts\n(which sum exactly to the bank charge), or equal shares of the bank charge per line name."
+			},
 			"ReceiptSplitDraftCategoryDto": {
 				"properties": {
 					"groupName": {
@@ -590,7 +599,7 @@
 				"properties": {
 					"category": {
 						"$ref": "#/components/schemas/ReceiptSplitDraftCategoryDto",
-						"description": "Pre-picked category (the reimbursable share); absent when the reviewer picks."
+						"description": "Pre-picked category (the reimbursable share, or a model pick for a line); absent when the reviewer picks."
 					},
 					"memo": {
 						"type": "string",
@@ -615,6 +624,9 @@
 						},
 						"type": "array"
 					},
+					"source": {
+						"$ref": "#/components/schemas/ReceiptSplitDraftSource"
+					},
 					"kind": {
 						"type": "string",
 						"enum": [
@@ -625,6 +637,7 @@
 				},
 				"required": [
 					"lines",
+					"source",
 					"kind"
 				],
 				"type": "object"

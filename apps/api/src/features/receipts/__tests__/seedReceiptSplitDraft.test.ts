@@ -22,6 +22,7 @@ describe('seedReceiptSplitDraft', () => {
         });
         expect(draft).toEqual({
             kind: 'split',
+            source: 'lines',
             lines: [
                 { amountMilliunits: -4500, memo: 'Coffee' },
                 { amountMilliunits: -3200, memo: 'Muffin' },
@@ -46,6 +47,7 @@ describe('seedReceiptSplitDraft', () => {
         });
         expect(draft).toEqual({
             kind: 'split',
+            source: 'lines',
             lines: [
                 { amountMilliunits: -12_660, memo: 'Subtotal' },
                 { amountMilliunits: -5000, memo: 'Tip' },
@@ -69,6 +71,7 @@ describe('seedReceiptSplitDraft', () => {
             reimbursableCategory: null,
         });
         expect(draft?.kind).toBe('split');
+        expect(draft?.source).toBe('equal-shares');
         expect(draft?.lines.map((line) => line.amountMilliunits).reduce((sum, amount) => sum + amount, 0)).toBe(-9000);
         expect(draft?.lines.map((line) => line.memo)).toEqual(['Coffee', 'Muffin']);
     });
@@ -88,6 +91,7 @@ describe('seedReceiptSplitDraft', () => {
             }),
         ).toEqual({
             kind: 'single',
+            source: 'equal-shares',
             lines: [{ amountMilliunits: -3990, memo: 'Milk' }],
         });
     });
@@ -140,6 +144,7 @@ describe('seedReceiptSplitDraft', () => {
             });
             expect(draft).toEqual({
                 kind: 'split',
+                source: 'reimbursable',
                 lines: [
                     { amountMilliunits: -54_610, memo: null, category: TRANSIENT },
                     { amountMilliunits: -54_620, memo: null },
@@ -156,7 +161,11 @@ describe('seedReceiptSplitDraft', () => {
                     extractJson: kroger({ writtenText: 'Reimbursable 7.84', amountMilliunits: 7840 }),
                     reimbursableCategory: TRANSIENT,
                 }),
-            ).toEqual({ kind: 'single', lines: [{ amountMilliunits: -7840, memo: null, category: TRANSIENT }] });
+            ).toEqual({
+                kind: 'single',
+                source: 'reimbursable',
+                lines: [{ amountMilliunits: -7840, memo: null, category: TRANSIENT }],
+            });
         });
 
         it('ignores the extract gate: the share is checked against the bank charge itself', () => {

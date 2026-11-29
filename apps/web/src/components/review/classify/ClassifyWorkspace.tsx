@@ -200,7 +200,7 @@ export function ClassifyFocus({
     useEffect(() => {
         const draft = receipt.splitDraft;
         const transactionId = current?.transaction.id;
-        // A pre-picked category (a reimbursable share) is worth opening even as one line.
+        // A pre-picked category (a reimbursable share or receipt-line pick) is worth opening even as one line.
         const opens = draft?.kind === 'split' || Boolean(draft?.lines.some((line) => line.category));
         if (!current || !draft || !opens || !transactionId) {
             return;
@@ -214,7 +214,7 @@ export function ClassifyFocus({
         if (splitDraft || currentDecided || receiptDismissedRef.current.has(transactionId)) {
             return;
         }
-        beginSplitRef.current(current, splitLinesFromReceiptDraft(draft.lines, displayProposalRef.current));
+        beginSplitRef.current(current, splitLinesFromReceiptDraft(draft, displayProposalRef.current));
     }, [amazon.overlay, current, currentDecided, receipt.splitDraft, splitDraft]);
 
     useEffect(() => {

@@ -22,4 +22,6 @@ export type InferencePurpose =
     /** Decisions API: flag lines that look misread after extraction. */
     | 'receipt-verify'
     /** Decisions API (Jev): confirm a receipt and a transaction are the same purchase. */
-    | 'receipt-bind-confirm';
+    | 'receipt-bind-confirm'
+    /** Category per named receipt line, for a split whose amounts already match the bank. */
+    | 'receipt-line-categories';

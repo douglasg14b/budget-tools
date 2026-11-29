@@ -24,6 +24,6 @@ export async function reimbursableCategoryFor(
     return category ? { id: category.id, name: category.name, groupName: category.groupName } : null;
 }
 
-async function loadAssignableCatalog(): Promise<readonly AssignableCategory[]> {
+export async function loadAssignableCatalog(): Promise<readonly AssignableCategory[]> {
     return assignableCategories((await listCategories()).groups);
 }

@@ -568,6 +568,28 @@ export async function setReceiptExtract(
 }
 
 /**
+ * Replaces extract JSON only while it still reads `previousExtractJson`, so a cache written
+ * alongside the extract never clobbers a concurrent edit or re-extract.
+ * @returns whether this call wrote the row.
+ */
+export async function setReceiptExtractJsonIfUnchanged(
+    id: string,
+    previousExtractJson: string,
+    extractJson: string,
+    db?: AppDatabaseClient,
+): Promise<boolean> {
+    const database = db ?? (await getAppDatabase());
+    await assertReceiptWritesAllowed(database);
+    const result = await database
+        .updateTable('receipts')
+        .set({ extractJson })
+        .where('id', '=', id)
+        .where('extractJson', '=', previousExtractJson)
+        .executeTakeFirst();
+    return Number(result.numUpdatedRows) > 0;
+}
+
+/**
  * Clears a failed extract so it can be placed back on the live extraction queue.
  * The status condition makes repeated retry requests safe: only the request that
  * changed the row from failed to pending may enqueue another extraction.

@@ -83,7 +83,7 @@ export type ReceiptBindCandidateDto = {
 export type ReceiptSplitDraftLineDto = {
     amountMilliunits: number;
     memo: string | null;
-    /** Pre-picked category (the reimbursable share); absent when the reviewer picks. */
+    /** Pre-picked category (the reimbursable share, or a model pick for a line); absent when the reviewer picks. */
     category?: ReceiptSplitDraftCategoryDto;
 };
 
@@ -93,8 +93,15 @@ export type ReceiptSplitDraftCategoryDto = {
     groupName: string;
 };
 
+/**
+ * Where the draft's amounts came from: the written reimbursable share, the gated line amounts
+ * (which sum exactly to the bank charge), or equal shares of the bank charge per line name.
+ */
+export type ReceiptSplitDraftSource = 'reimbursable' | 'lines' | 'equal-shares';
+
 export type ReceiptSplitDraftDto = {
     kind: 'single' | 'split';
+    source: ReceiptSplitDraftSource;
     lines: ReceiptSplitDraftLineDto[];
 };
 

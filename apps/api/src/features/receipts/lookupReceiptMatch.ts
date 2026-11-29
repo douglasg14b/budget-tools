@@ -6,6 +6,8 @@ import { HttpError, NotFoundError } from '../travelWindows/HttpError';
 import { assertReceiptLiveLookupAllowed } from './assertReceiptLiveLookupAllowed';
 import { getReceiptByTransactionId, listReceiptsInPurchaseDateWindow, requireReceipt } from './data/receiptsRepo';
 import type { ReceiptExtractStatus } from './data/receiptsSchema';
+import type { CategorizableReceipt } from './lineCategories/categorizeReceiptLines';
+import { categorizeReceiptDraft } from './lineCategories/categorizeReceiptLines';
 import { listTransactionsForReceiptMatch } from './listTransactionsForReceiptMatch';
 import type { BankTransactionMatchKeys, ReceiptMatchKeys, ReceiptTransactionMatch } from './matchReceipts';
 import { matchReceiptsToTransaction, matchTransactionsToReceipt } from './matchReceipts';
@@ -127,7 +129,7 @@ export async function lookupByTransaction(transactionId: string, db?: AppDatabas
     });
     const bound = await getReceiptByTransactionId(transactionId, db);
     const exact = match.exactReceiptId ? (receipts.find((row) => row.id === match.exactReceiptId) ?? bound) : bound;
-    return withCandidates(match, [], await splitDraftFor(exact, transaction.amount));
+    return withCandidates(match, [], await splitDraftFor(exact, transaction.amount, { persist: true, db }));
 }
 
 /**
@@ -162,7 +164,11 @@ export async function lookupByReceipt(
         transactions: transactions.map(transactionDetailToMatchKeys),
     });
     const bank = transactions.find((row) => row.id === (match.exactTransactionId ?? receipt.transactionId));
-    return withCandidates(match, transactions, await splitDraftFor(receipt, bank?.amount ?? null));
+    return withCandidates(
+        match,
+        transactions,
+        await splitDraftFor(receipt, bank?.amount ?? null, { persist: true, db }),
+    );
 }
 
 async function withBoundTransaction(
@@ -194,6 +200,9 @@ function previewTransactionSource(
     return { kind: 'receipt' };
 }
 
+/** Session receipts are not stored, so their line categories are never cached. */
+const PRACTICE = { persist: false } as const;
+
 /**
  * Practice/ephemeral match. Writes nothing to SQLite or the filesystem.
  * Receipt-only preview lists the purchase-date window (Amazon excluded) for inbox search.
@@ -214,7 +223,7 @@ export async function matchPreview(
             receipts,
         });
         const exact = body.receipts.find((row) => row.id === match.exactReceiptId);
-        return withCandidates(match, [], await splitDraftFor(exact, source.transaction.amount));
+        return withCandidates(match, [], await splitDraftFor(exact, source.transaction.amount, PRACTICE));
     }
     if (source.kind === 'id') {
         const [transaction] = await listTransactionsByIds([source.transactionId]);
@@ -226,7 +235,7 @@ export async function matchPreview(
             receipts,
         });
         const exact = body.receipts.find((row) => row.id === match.exactReceiptId);
-        return withCandidates(match, [], await splitDraftFor(exact, transaction.amount));
+        return withCandidates(match, [], await splitDraftFor(exact, transaction.amount, PRACTICE));
     }
 
     const only = body.receipts[0];
@@ -251,28 +260,35 @@ export async function matchPreview(
         transactions: transactions.map(transactionDetailToMatchKeys),
     });
     const bank = transactions.find((row) => row.id === match.exactTransactionId);
-    return withCandidates(match, transactions, await splitDraftFor(only, bank?.amount ?? null));
+    return withCandidates(match, transactions, await splitDraftFor(only, bank?.amount ?? null, PRACTICE));
 }
 
-/** Stored rows and Practice preview receipts alike; preview receipts may omit the extract. */
+/**
+ * Stored rows and Practice preview receipts alike; preview receipts may omit the extract.
+ * Line categories are cached on the row only for stored receipts (`persist`): Practice writes nothing.
+ */
 async function splitDraftFor(
     row:
-        | {
+        | (CategorizableReceipt & {
               readonly extractStatus?: ReceiptExtractStatus | null;
               readonly totalsDisagree: boolean;
-              readonly extractJson?: string | null;
-          }
+          })
         | undefined,
     bankMilliunits: number | null,
+    options: { readonly persist: boolean; readonly db?: AppDatabaseClient },
 ): Promise<ReceiptSplitDraftDto | null> {
     if (!row || bankMilliunits == null) {
         return null;
     }
-    return seedReceiptSplitDraft({
+    const draft = seedReceiptSplitDraft({
         extractStatus: row.extractStatus ?? null,
         totalsDisagree: row.totalsDisagree,
         bankMilliunits,
         extractJson: row.extractJson ?? null,
         reimbursableCategory: await reimbursableCategoryFor(row.extractJson),
     });
+    if (draft?.source !== 'lines') {
+        return draft;
+    }
+    return categorizeReceiptDraft({ receipt: row, draft, bankMilliunits, ...options });
 }

@@ -1,7 +1,7 @@
 import type {
     CategorizationProposalDto,
     ReceiptSplitDraftCategoryDto,
-    ReceiptSplitDraftLineDto,
+    ReceiptSplitDraftDto,
 } from '@budget-tools/web-sdk';
 
 export type SplitLine = {
@@ -71,13 +71,15 @@ export function seedSingleSplitLine(amount: number, line?: Partial<SplitLine>): 
 }
 
 export function splitLinesFromReceiptDraft(
-    lines: readonly ReceiptSplitDraftLineDto[],
+    draft: ReceiptSplitDraftDto,
     proposal?: CategorizationProposalDto | null,
 ): SplitLine[] {
+    const { lines } = draft;
     const prePicked = new Set(lines.flatMap((line) => (line.category ? [line.category.id] : [])));
-    // A pre-picked line (the reimbursable share) leaves one remainder: it takes the card's own
-    // suggestion. Item-name drafts stay blank for the reviewer, as before.
-    const remainder = prePicked.size > 0 ? remainderCategory(proposal, prePicked) : null;
+    // The reimbursable share leaves one remainder: it takes the card's own suggestion. Receipt
+    // item lines the model could not place stay blank for the reviewer.
+    const remainder =
+        draft.source === 'reimbursable' && prePicked.size > 0 ? remainderCategory(proposal, prePicked) : null;
     return lines.map((line) => {
         const category = line.category ?? remainder;
         return {

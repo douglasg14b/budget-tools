@@ -31,6 +31,18 @@ export type ReceiptExtractPayload = {
      * before the note was read. The amount is the share written beside the word, if any.
      */
     readonly reimbursable?: ReceiptReimbursableNote;
+    /**
+     * Cached model category picks for the named lines (see receipts/lineCategories). Trusted only
+     * while `fingerprint` still matches the lines; edits and re-extracts drop it.
+     */
+    readonly lineCategories?: ReceiptLineCategories;
+};
+
+export type ReceiptLineCategories = {
+    readonly fingerprint: string;
+    readonly model: string;
+    /** One per named line, in order; null where the model could not place the line. */
+    readonly categoryIds: readonly (string | null)[];
 };
 
 /**
@@ -57,12 +69,15 @@ export function parseReceiptExtract(extractJson: string | null): ReceiptExtractP
             error?: unknown;
             verifyFlags?: unknown;
             reimbursable?: unknown;
+            lineCategories?: unknown;
         };
         const verifyFlags = parseVerifyFlags(record.verifyFlags);
         const reimbursable = parseReimbursable(record.reimbursable);
+        const lineCategories = parseLineCategories(record.lineCategories);
         return {
             ...(verifyFlags ? { verifyFlags } : {}),
             ...(reimbursable ? { reimbursable } : {}),
+            ...(lineCategories ? { lineCategories } : {}),
             repaired: record.repaired === true,
             gated: record.gated === true,
             headerPrintedMilliunits:
@@ -123,6 +138,20 @@ function parseReimbursable(value: unknown): ReceiptReimbursableNote | undefined 
         amountMilliunits:
             typeof note.amountMilliunits === 'number' && note.amountMilliunits > 0 ? note.amountMilliunits : null,
     };
+}
+
+function parseLineCategories(value: unknown): ReceiptLineCategories | undefined {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        return undefined;
+    }
+    const cache = value as { fingerprint?: unknown; model?: unknown; categoryIds?: unknown };
+    if (typeof cache.fingerprint !== 'string' || typeof cache.model !== 'string' || !Array.isArray(cache.categoryIds)) {
+        return undefined;
+    }
+    if (!cache.categoryIds.every((id) => id === null || typeof id === 'string')) {
+        return undefined;
+    }
+    return { fingerprint: cache.fingerprint, model: cache.model, categoryIds: cache.categoryIds };
 }
 
 function parseLines(value: unknown): ReceiptExtractLine[] {

@@ -375,10 +375,13 @@ function SplitDraftPreview({ draft }: { readonly draft: ReceiptSplitDraftDto | n
 }
 
 function splitDraftLede(draft: ReceiptSplitDraftDto): string {
-    if (draft.lines.some((line) => line.category)) {
+    if (draft.source === 'reimbursable') {
         return draft.kind === 'split'
             ? 'The written reimbursable share is pre-categorized. The rest takes the card’s suggestion in Classify.'
             : 'The whole charge is written as reimbursable.';
+    }
+    if (draft.lines.some((line) => line.category)) {
+        return 'Categories are suggested from the receipt lines. Check them in Classify; blank lines are yours to pick.';
     }
     return draft.kind === 'split'
         ? 'These memos and amounts can seed a split. Categories are chosen in Classify.'

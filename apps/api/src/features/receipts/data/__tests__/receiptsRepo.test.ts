@@ -22,6 +22,7 @@ import {
     readReceiptImageBytes,
     readReceiptProcessedBytes,
     setReceiptExtract,
+    setReceiptExtractJsonIfUnchanged,
     setReceiptTransactionId,
 } from '../receiptsRepo';
 
@@ -129,6 +130,32 @@ describe('receiptsRepo', () => {
                 database,
             ),
         ).rejects.toThrow(/receipt not found/);
+    });
+
+    it('rewrites extract JSON only while it is unchanged', async () => {
+        await setOperatingMode('live', database);
+        const created = await insertReceiptOriginal({ bytes: jpegBytes, receiptsDir: appDb.receiptsDir }, database);
+        await setReceiptExtract(
+            created.id,
+            {
+                extractStatus: 'gated',
+                extractJson: '{"lines":[]}',
+                rawText: null,
+                vendor: 'Store',
+                purchaseDate: '2026-08-29',
+                printedMilliunits: 1234,
+                totalsDisagree: false,
+            },
+            database,
+        );
+        await expect(
+            setReceiptExtractJsonIfUnchanged(created.id, '{"lines":["stale"]}', '{"cached":true}', database),
+        ).resolves.toBe(false);
+        expect((await findReceiptByContentHash(created.contentHash, database))?.extractJson).toBe('{"lines":[]}');
+        await expect(
+            setReceiptExtractJsonIfUnchanged(created.id, '{"lines":[]}', '{"cached":true}', database),
+        ).resolves.toBe(true);
+        expect((await findReceiptByContentHash(created.contentHash, database))?.extractJson).toBe('{"cached":true}');
     });
 
     it('deletes the file and row in Live', async () => {
