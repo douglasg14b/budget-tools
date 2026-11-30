@@ -1,5 +1,11 @@
+import { Button } from '@mantine/core';
+import { IconChevronRight } from '@tabler/icons-react';
+import { useState } from 'react';
+
 import { formatTransactionDate } from '../formatTransactionDate';
 import { formatYnabAmount } from '../formatYnabAmount';
+import { ReceiptDetailDialog } from '../receipts/ReceiptDetailDialog';
+import { ReceiptImageLightbox } from '../receipts/ReceiptImageLightbox';
 import classes from './ClassifyReceiptContext.module.css';
 import type { ReceiptOverlayModel } from './useReceiptOverlay';
 
@@ -9,10 +15,37 @@ type ClassifyReceiptContextProps = {
 };
 
 export function ClassifyReceiptContext({ error, overlay }: ClassifyReceiptContextProps) {
+    // Keyed by receipt id so a photo opened for one receipt never reopens for the next card's.
+    const [photoFor, setPhotoFor] = useState<string | null>(null);
+    // The detail dialog loads by id on its own; it lives outside the overlay branches so a refetch
+    // mid-view doesn't close it (unmounting this panel still does).
+    const [detailId, setDetailId] = useState<string | null>(null);
+
     return (
         <div className={classes.panel}>
             <p className={classes.label}>Receipt</p>
-            {overlay?.imageSrc ? <img alt="" className={classes.thumb} src={overlay.imageSrc} /> : null}
+            {overlay?.imageSrc ? (
+                <>
+                    <button
+                        type="button"
+                        className={classes.thumbButton}
+                        aria-haspopup="dialog"
+                        aria-label="View full receipt"
+                        onClick={() => {
+                            setPhotoFor(overlay.id);
+                        }}
+                    >
+                        <img alt="" className={classes.thumb} src={overlay.imageSrc} />
+                    </button>
+                    <ReceiptImageLightbox
+                        opened={photoFor === overlay.id}
+                        src={overlay.imageSrc}
+                        onClose={() => {
+                            setPhotoFor(null);
+                        }}
+                    />
+                </>
+            ) : null}
             {overlay ? (
                 <p className={classes.meta}>
                     {overlay.vendor ? <span>{overlay.vendor}</span> : <span>Unknown vendor</span>}
@@ -47,7 +80,27 @@ export function ClassifyReceiptContext({ error, overlay }: ClassifyReceiptContex
                     {overlay.closeMatchCount === 1 ? '1 close match' : `${overlay.closeMatchCount} close matches`}
                 </p>
             ) : null}
+            {overlay ? (
+                <Button
+                    className={classes.detailsButton}
+                    aria-haspopup="dialog"
+                    rightSection={<IconChevronRight size={14} aria-hidden="true" />}
+                    size="compact-sm"
+                    variant="subtle"
+                    onClick={() => {
+                        setDetailId(overlay.id);
+                    }}
+                >
+                    Receipt details
+                </Button>
+            ) : null}
             {error ? <p className={classes.error}>{error}</p> : null}
+            <ReceiptDetailDialog
+                receiptId={detailId}
+                onClose={() => {
+                    setDetailId(null);
+                }}
+            />
         </div>
     );
 }

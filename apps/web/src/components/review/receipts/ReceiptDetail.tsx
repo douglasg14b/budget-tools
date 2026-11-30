@@ -34,6 +34,7 @@ export type ReceiptDetailModel = {
 
 type ReceiptDetailProps = {
     readonly askingMatch: boolean;
+    readonly backLabel: string;
     readonly binding: boolean;
     readonly deleting: boolean;
     readonly error: string | null;
@@ -60,6 +61,7 @@ type ReceiptDetailProps = {
 
 export function ReceiptDetail({
     askingMatch,
+    backLabel,
     binding,
     deleting,
     error,
@@ -96,9 +98,9 @@ export function ReceiptDetail({
 
     return (
         <div className={classes.page}>
-            <button type="button" className={classes.back} aria-label="Back to receipts" onClick={onBack}>
+            <button type="button" className={classes.back} onClick={onBack}>
                 <IconChevronLeft size={18} aria-hidden="true" />
-                Back to receipts
+                {backLabel}
             </button>
 
             {loading ? <p className={classes.quiet}>Loading receipt…</p> : null}

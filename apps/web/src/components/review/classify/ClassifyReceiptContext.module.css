@@ -14,6 +14,23 @@
     color: var(--app-text-muted);
 }
 
+.thumbButton {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0.35rem;
+    background: transparent;
+    cursor: zoom-in;
+}
+
+.detailsButton {
+    align-self: flex-start;
+    margin-left: -0.5rem;
+}
+
 .thumb {
     display: block;
     width: min(100%, 12rem);
@@ -23,6 +40,10 @@
     background: var(--app-bg-elevated);
     border-radius: 0.35rem;
     box-shadow: inset 0 0 0 1px var(--app-border);
+}
+
+.thumbButton:hover .thumb {
+    box-shadow: inset 0 0 0 1px var(--app-text-muted);
 }
 
 .meta,
