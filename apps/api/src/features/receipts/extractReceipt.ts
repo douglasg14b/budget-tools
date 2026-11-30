@@ -14,7 +14,7 @@ import type { ReceiptExtractStatus } from './data/receiptsSchema';
 import type { ReceiptExtractPayload } from './parseReceiptExtract';
 import { formatReceiptExtractDump } from './parseReceiptExtract';
 import type { ArithmeticGateInput, ReceiptExtractLine } from './pipeline/arithmeticGate';
-import { arithmeticGate, printedTotalsDisagree } from './pipeline/arithmeticGate';
+import { arithmeticGate, effectiveDiscountMilliunits, printedTotalsDisagree } from './pipeline/arithmeticGate';
 import { jpegDataUrl, prepReceiptImage } from './pipeline/prepReceiptImage';
 import type { ReceiptReimbursableNote } from './pipeline/readReimbursableNote';
 import { RECEIPT_REIMBURSABLE_TIMEOUT_MS, readReimbursableNote } from './pipeline/readReimbursableNote';
@@ -152,7 +152,7 @@ export async function extractReceipt(input: ExtractReceiptInput): Promise<Receip
     const readMilliunits = header.printedMilliunits ?? linesVision?.printedMilliunits ?? null;
     const lines = linesVision?.lines ?? [];
     const taxMilliunits = linesVision?.taxMilliunits ?? 0;
-    const discountMilliunits = linesVision?.discountMilliunits ?? 0;
+    const readDiscountMilliunits = linesVision?.discountMilliunits ?? 0;
     if (isAmazonReceiptVendor(vendor)) {
         return { kind: 'amazon' };
     }
@@ -176,6 +176,16 @@ export async function extractReceipt(input: ExtractReceiptInput): Promise<Receip
     const settledTotal = settlement?.consistent ? settlement.totalMilliunits : null;
     const printedMilliunits = settledTotal ?? readMilliunits;
     const tipMilliunits = settlement?.tipMilliunits ?? 0;
+    const discountMilliunits =
+        printedMilliunits == null
+            ? readDiscountMilliunits
+            : effectiveDiscountMilliunits({
+                  lines,
+                  taxMilliunits,
+                  discountMilliunits: readDiscountMilliunits,
+                  tipMilliunits,
+                  printedMilliunits,
+              });
 
     const gated =
         gateMatches({ lines, taxMilliunits, discountMilliunits, tipMilliunits }, printedMilliunits) ||

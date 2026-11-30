@@ -3,7 +3,7 @@ import { isAmazonReceiptVendor } from './extractReceipt';
 import type { ReceiptExtractPayload } from './parseReceiptExtract';
 import { formatReceiptExtractDump, parseReceiptExtract } from './parseReceiptExtract';
 import type { ReceiptExtractLine } from './pipeline/arithmeticGate';
-import { arithmeticGate } from './pipeline/arithmeticGate';
+import { arithmeticGate, effectiveDiscountMilliunits } from './pipeline/arithmeticGate';
 import type { ReceiptReimbursableNote } from './pipeline/readReimbursableNote';
 
 export type ReceiptExtractEdit = {
@@ -48,15 +48,18 @@ export function applyReceiptExtractEdit(input: {
     const previous = parseReceiptExtract(input.previousExtractJson);
     const tipMilliunits = input.edit.tipMilliunits ?? previous?.tipMilliunits ?? 0;
     const reimbursable = editedReimbursable(previous?.reimbursable, input.edit.reimbursable);
+    const amounts = {
+        lines: input.edit.lines,
+        taxMilliunits: input.edit.taxMilliunits,
+        discountMilliunits: input.edit.discountMilliunits,
+        tipMilliunits,
+    };
+    const discountMilliunits =
+        printedMilliunits == null
+            ? amounts.discountMilliunits
+            : effectiveDiscountMilliunits({ ...amounts, printedMilliunits });
     const gated =
-        printedMilliunits != null &&
-        arithmeticGate({
-            lines: input.edit.lines,
-            taxMilliunits: input.edit.taxMilliunits,
-            discountMilliunits: input.edit.discountMilliunits,
-            tipMilliunits,
-            printedMilliunits,
-        }).gated;
+        printedMilliunits != null && arithmeticGate({ ...amounts, discountMilliunits, printedMilliunits }).gated;
     const hasKeys = Boolean(vendor && purchaseDate && printedMilliunits != null);
     const extractStatus: ReceiptExtractStatus = !hasKeys ? 'failed' : gated ? 'gated' : 'ungated';
     const payload: ReceiptExtractPayload = {
@@ -65,7 +68,7 @@ export function applyReceiptExtractEdit(input: {
         headerPrintedMilliunits: previous?.headerPrintedMilliunits ?? null,
         ocrPrintedMilliunits: previous?.ocrPrintedMilliunits ?? null,
         taxMilliunits: input.edit.taxMilliunits,
-        discountMilliunits: input.edit.discountMilliunits,
+        discountMilliunits,
         tipMilliunits,
         lines: [...input.edit.lines],
         error: null,
@@ -82,7 +85,7 @@ export function applyReceiptExtractEdit(input: {
         rawText: formatReceiptExtractDump(
             input.edit.lines,
             input.edit.taxMilliunits,
-            input.edit.discountMilliunits,
+            discountMilliunits,
             tipMilliunits,
         ),
     };

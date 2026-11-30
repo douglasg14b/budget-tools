@@ -39,6 +39,19 @@ export function arithmeticGate(input: ArithmeticGateInput): ArithmeticGateResult
     };
 }
 
+/**
+ * The discount to store. It is subtracted only when that makes the totals close. When the lines
+ * already reach the printed total without it, it is a "you saved" summary beneath prices that are
+ * already net, so it counts as zero. Subtracting it again would fail the gate on a receipt whose
+ * lines are right.
+ */
+export function effectiveDiscountMilliunits(input: ArithmeticGateInput): number {
+    if (input.discountMilliunits === 0 || arithmeticGate(input).gated) {
+        return input.discountMilliunits;
+    }
+    return arithmeticGate({ ...input, discountMilliunits: 0 }).gated ? 0 : input.discountMilliunits;
+}
+
 export function printedTotalsDisagree(
     headerPrintedMilliunits: number | null,
     linesPrintedMilliunits: number | null,

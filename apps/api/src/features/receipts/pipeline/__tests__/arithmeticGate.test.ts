@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { arithmeticGate, printedTotalsDisagree } from '../arithmeticGate';
+import { arithmeticGate, effectiveDiscountMilliunits, printedTotalsDisagree } from '../arithmeticGate';
 
 describe('arithmeticGate', () => {
     it('gates when lines plus tax minus discounts equal printed milliunits', () => {
@@ -76,6 +76,61 @@ describe('arithmeticGate', () => {
                 printedMilliunits: 1000,
             }).gated,
         ).toBe(false);
+    });
+});
+
+describe('effectiveDiscountMilliunits', () => {
+    const lines = [
+        { name: 'Milk', amountMilliunits: 5990, quantity: 1 },
+        { name: 'Berries', amountMilliunits: 4990, quantity: 1 },
+    ];
+
+    it('keeps a discount that makes the totals close', () => {
+        expect(
+            effectiveDiscountMilliunits({
+                lines,
+                taxMilliunits: 0,
+                discountMilliunits: 1000,
+                tipMilliunits: 0,
+                printedMilliunits: 9980,
+            }),
+        ).toBe(1000);
+    });
+
+    it('drops a "you saved" summary when the lines already reach the printed total', () => {
+        expect(
+            effectiveDiscountMilliunits({
+                lines,
+                taxMilliunits: 0,
+                discountMilliunits: 7100,
+                tipMilliunits: 0,
+                printedMilliunits: 10_980,
+            }),
+        ).toBe(0);
+    });
+
+    it('keeps the discount when neither reading closes, so the receipt stays ungated', () => {
+        expect(
+            effectiveDiscountMilliunits({
+                lines,
+                taxMilliunits: 0,
+                discountMilliunits: 7100,
+                tipMilliunits: 0,
+                printedMilliunits: 12_345,
+            }),
+        ).toBe(7100);
+    });
+
+    it('leaves a zero discount alone', () => {
+        expect(
+            effectiveDiscountMilliunits({
+                lines,
+                taxMilliunits: 0,
+                discountMilliunits: 0,
+                tipMilliunits: 0,
+                printedMilliunits: 10_980,
+            }),
+        ).toBe(0);
     });
 });
 
