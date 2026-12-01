@@ -103,13 +103,36 @@ describe('allocateReceiptAdjustments', () => {
         expect(line?.memo?.endsWith('…')).toBe(true);
     });
 
-    it('keeps the draft when a line has no category', () => {
+    it('merges the placed lines and leaves each unplaced line on its own, adjustments spread over all', () => {
+        const result = allocateReceiptAdjustments(
+            draft([
+                { amountMilliunits: -4500, memo: 'Coffee', category: DINING },
+                { amountMilliunits: -1000, memo: 'Mystery' },
+                { amountMilliunits: -3000, memo: 'Bagel', category: DINING },
+                { amountMilliunits: -500, memo: 'Gadget' },
+                { amountMilliunits: -900, memo: 'Tax' },
+            ]),
+            4,
+            -9900,
+        );
+        // Net -0.90 over 9.00 of items: Dining (7.50) takes 75c, each 10c-per-dollar share for the rest.
+        expect(result).toEqual({
+            kind: 'split',
+            source: 'lines',
+            lines: [
+                { amountMilliunits: -8250, memo: 'Coffee; Bagel', category: DINING },
+                { amountMilliunits: -1100, memo: 'Mystery' },
+                { amountMilliunits: -550, memo: 'Gadget' },
+            ],
+        });
+    });
+
+    it('keeps the draft when no line has a category', () => {
         const unplaced = draft([
-            { amountMilliunits: -4500, memo: 'Coffee', category: DINING },
+            { amountMilliunits: -4500, memo: 'Coffee' },
             { amountMilliunits: -3200, memo: 'Muffin' },
-            { amountMilliunits: -620, memo: 'Tax' },
         ]);
-        expect(allocateReceiptAdjustments(unplaced, 2, -8320)).toBe(unplaced);
+        expect(allocateReceiptAdjustments(unplaced, 2, -7700)).toBe(unplaced);
     });
 
     it('keeps the draft for a zero or opposite-sign item line', () => {

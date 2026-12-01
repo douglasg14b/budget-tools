@@ -15,8 +15,8 @@ describe('parseReceiptLineCategories', () => {
     it('resolves each pick against the assignable catalog, emoji folded', () => {
         const picks = parseReceiptLineCategories(
             completion([
-                { lineIndex: 1, categoryName: 'Groceries', categoryGroupName: 'Needs' },
-                { lineIndex: 0, categoryName: 'Dining Out', categoryGroupName: 'Wants' },
+                { lineIndex: 1, categoryName: 'Groceries' },
+                { lineIndex: 0, categoryName: 'Dining Out' },
             ]),
             CATALOG,
             2,
@@ -25,21 +25,17 @@ describe('parseReceiptLineCategories', () => {
     });
 
     it('leaves a line blank for an unknown category or when the model skips it', () => {
-        const picks = parseReceiptLineCategories(
-            completion([{ lineIndex: 0, categoryName: 'Hardware', categoryGroupName: 'Home' }]),
-            CATALOG,
-            2,
-        );
+        const picks = parseReceiptLineCategories(completion([{ lineIndex: 0, categoryName: 'Hardware' }]), CATALOG, 2);
         expect(picks).toEqual([null, null]);
     });
 
     it('ignores out-of-range and non-integer indexes', () => {
         const picks = parseReceiptLineCategories(
             completion([
-                { lineIndex: 2, categoryName: 'Groceries', categoryGroupName: 'Needs' },
-                { lineIndex: -1, categoryName: 'Groceries', categoryGroupName: 'Needs' },
-                { lineIndex: 0.5, categoryName: 'Groceries', categoryGroupName: 'Needs' },
-                { lineIndex: 1, categoryName: 'Groceries', categoryGroupName: 'Needs' },
+                { lineIndex: 2, categoryName: 'Groceries' },
+                { lineIndex: -1, categoryName: 'Groceries' },
+                { lineIndex: 0.5, categoryName: 'Groceries' },
+                { lineIndex: 1, categoryName: 'Groceries' },
             ]),
             CATALOG,
             2,
@@ -50,11 +46,28 @@ describe('parseReceiptLineCategories', () => {
     it('drops a line picked more than once', () => {
         const picks = parseReceiptLineCategories(
             completion([
-                { lineIndex: 0, categoryName: 'Groceries', categoryGroupName: 'Needs' },
-                { lineIndex: 0, categoryName: 'Dining Out', categoryGroupName: 'Wants' },
-                { lineIndex: 1, categoryName: 'Groceries', categoryGroupName: 'Needs' },
+                { lineIndex: 0, categoryName: 'Groceries' },
+                { lineIndex: 0, categoryName: 'Dining Out' },
+                { lineIndex: 1, categoryName: 'Groceries' },
             ]),
             CATALOG,
+            2,
+        );
+        expect(picks?.map((pick) => pick?.id ?? null)).toEqual([null, 'cat-groceries']);
+    });
+
+    it('leaves a line blank when two groups share the picked name', () => {
+        const catalog = [
+            ...CATALOG,
+            { id: 'cat-work-software', name: 'Software', groupName: 'Work' },
+            { id: 'cat-home-software', name: '💽 Software', groupName: 'Shopping' },
+        ];
+        const picks = parseReceiptLineCategories(
+            completion([
+                { lineIndex: 0, categoryName: 'Software' },
+                { lineIndex: 1, categoryName: 'Groceries' },
+            ]),
+            catalog,
             2,
         );
         expect(picks?.map((pick) => pick?.id ?? null)).toEqual([null, 'cat-groceries']);

@@ -2,7 +2,7 @@ import type { AssignableCategory } from '../../categorization/llm/nearbyCategori
 import type { ReceiptExtractLine } from '../pipeline/arithmeticGate';
 
 /** Part of the cache fingerprint: bump it when the prompt changes so cached picks are asked again. */
-export const RECEIPT_LINE_PROMPT_VERSION = 1;
+export const RECEIPT_LINE_PROMPT_VERSION = 2;
 
 /**
  * Receipt-only on purpose: no payee, bank amount, or account. The amounts are already settled,
@@ -16,11 +16,12 @@ export function buildReceiptLinePrompt(input: {
 }): { system: string; user: string } {
     const system = [
         "You pick this household's YNAB category for each line of one store receipt.",
-        'Copy categoryName and categoryGroupName from the pick list as separate fields.',
-        'categoryName is the category name only — including any emoji. Do not prefix it with the group or join them with a slash.',
+        'Copy categoryName from the pick list, without the group name or a slash.',
         'Never invent a category.',
         'lineIndex is the [index] shown before the receipt line. Return at most one entry per line.',
-        'Leave out a line when no category in the pick list fits it.',
+        'A deposit, container fee, or similar charge line (bottle deposit, CRV, bag fee) takes the same category',
+        'as the item it is charged for, normally the line just above it.',
+        'Leave out a line only when no category in the pick list fits it.',
     ].join(' ');
 
     if (input.lines.length === 0) {

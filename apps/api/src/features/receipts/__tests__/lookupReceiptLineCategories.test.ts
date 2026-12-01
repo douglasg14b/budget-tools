@@ -39,7 +39,7 @@ const EXTRACT = JSON.stringify({
     ],
 });
 
-function picks(...lines: { lineIndex: number; categoryName: string; categoryGroupName: string }[]) {
+function picks(...lines: { lineIndex: number; categoryName: string }[]) {
     return { content: JSON.stringify({ lines }), usage: null };
 }
 
@@ -97,10 +97,7 @@ afterEach(() => {
 describe('receipt lookup line categories', () => {
     it('categorizes a gated draft whose lines sum to the bank and folds the adjustments in', async () => {
         complete.mockResolvedValue(
-            picks(
-                { lineIndex: 0, categoryName: 'Dining Out', categoryGroupName: 'Wants' },
-                { lineIndex: 1, categoryName: 'Groceries', categoryGroupName: 'Needs' },
-            ),
+            picks({ lineIndex: 0, categoryName: 'Dining Out' }, { lineIndex: 1, categoryName: 'Groceries' }),
         );
         const result = await preview('gated');
         expect(result.splitDraft).toEqual({
@@ -155,15 +152,17 @@ describe('receipt lookup line categories', () => {
         expect(complete).not.toHaveBeenCalled();
     });
 
-    it('keeps the adjustment rows when a line could not be placed', async () => {
-        complete.mockResolvedValue(picks({ lineIndex: 0, categoryName: 'Dining Out', categoryGroupName: 'Wants' }));
+    it('folds the adjustments in and leaves a line it could not place uncategorized', async () => {
+        complete.mockResolvedValue(picks({ lineIndex: 0, categoryName: 'Dining Out' }));
         const result = await preview('gated');
-        expect(result.splitDraft?.lines.map((line) => line.category?.id ?? null)).toEqual([
-            'cat-dining',
-            null,
-            null,
-            null,
-        ]);
+        expect(result.splitDraft).toEqual({
+            kind: 'split',
+            source: 'lines',
+            lines: [
+                { amountMilliunits: -4750, memo: 'Coffee', category: DINING },
+                { amountMilliunits: -3370, memo: 'Muffin' },
+            ],
+        });
     });
 });
 
@@ -208,10 +207,7 @@ describe('Live lookup line-category cache', () => {
 
     it('caches the picks on the extract and reuses them without a second call', async () => {
         complete.mockResolvedValue(
-            picks(
-                { lineIndex: 0, categoryName: 'Dining Out', categoryGroupName: 'Wants' },
-                { lineIndex: 1, categoryName: 'Dining Out', categoryGroupName: 'Wants' },
-            ),
+            picks({ lineIndex: 0, categoryName: 'Dining Out' }, { lineIndex: 1, categoryName: 'Dining Out' }),
         );
         const id = await storedReceipt();
 
@@ -239,10 +235,7 @@ describe('Live lookup line-category cache', () => {
         complete.mockImplementation(
             () =>
                 new Promise((resolve) => {
-                    setTimeout(
-                        () => resolve(picks({ lineIndex: 0, categoryName: 'Dining Out', categoryGroupName: 'Wants' })),
-                        200,
-                    );
+                    setTimeout(() => resolve(picks({ lineIndex: 0, categoryName: 'Dining Out' })), 200);
                 }),
         );
         const id = await storedReceipt();
@@ -251,7 +244,7 @@ describe('Live lookup line-category cache', () => {
     });
 
     it('asks again once a picked category is no longer assignable', async () => {
-        complete.mockResolvedValue(picks({ lineIndex: 0, categoryName: 'Groceries', categoryGroupName: 'Needs' }));
+        complete.mockResolvedValue(picks({ lineIndex: 0, categoryName: 'Groceries' }));
         const id = await storedReceipt();
         await lookupByReceipt(id, database);
         vi.mocked(listCategories).mockResolvedValue({

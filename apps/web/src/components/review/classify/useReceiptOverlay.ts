@@ -44,6 +44,8 @@ export type ReceiptOverlayModel = {
 type UseReceiptOverlayResult = {
     readonly errorMessage: string | null;
     readonly isPending: boolean;
+    /** The receipt is on screen but the lookup is still placing its lines in categories. */
+    readonly isCategorizing: boolean;
     readonly llmSkip: ReceiptLlmSkip | null;
     readonly overlay: ReceiptOverlayModel | undefined;
     readonly splitDraft: ReceiptSplitDraftDto | null;
@@ -236,12 +238,18 @@ export function useReceiptOverlay({
           practiceMatchQuery.isFetching;
     const extractPending =
         live && currentEnabled && Boolean(receiptId) && receiptQuery.data === undefined && receiptQuery.isFetching;
+    // A gated receipt's lines go to the model inside the lookup, which can take several seconds
+    // after the receipt itself shows. That includes the refetch once a receipt is bound, while the
+    // previous (draft-less) answer is still cached.
+    const isCategorizing =
+        currentEnabled && extractStatus === 'gated' && (live ? lookupQuery.isFetching : practiceMatchQuery.isFetching);
 
     return {
         errorMessage: formatReceiptError(
             lookupQuery.error ?? practiceMatchQuery.error ?? receiptQuery.error ?? bindMutation.error,
         ),
         isPending: lookupPending || extractPending,
+        isCategorizing,
         llmSkip,
         overlay,
         splitDraft: match?.splitDraft ?? null,

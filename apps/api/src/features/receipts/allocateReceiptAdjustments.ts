@@ -5,16 +5,17 @@ import type { ReceiptSplitDraftCategoryDto, ReceiptSplitDraftDto, ReceiptSplitDr
 const CENT_MILLIUNITS = 10;
 
 type CategoryGroup = {
-    readonly category: ReceiptSplitDraftCategoryDto;
+    readonly category: ReceiptSplitDraftCategoryDto | undefined;
     amountMilliunits: number;
     readonly memos: string[];
 };
 
 /**
- * Once every item line has a category: one line per category (first-seen order), with the Tax,
- * Discount, and Tip rows spread across them by amount in whole cents. The cents that rounding
- * leaves over go to the largest category. Anything that does not add up exactly keeps the draft
- * as it is, separate adjustment rows and all.
+ * Once at least one item line has a category: one line per category (first-seen order), with the
+ * Tax, Discount, and Tip rows spread across them by amount in whole cents. An item the model could
+ * not place stays its own uncategorized line (with its share of the adjustments) for the reviewer
+ * to pick. The cents that rounding leaves over go to the largest line. Anything that does not add
+ * up exactly keeps the draft as it is, separate adjustment rows and all.
  *
  * `itemCount` is how many leading draft lines are items; the rest are the adjustment rows.
  */
@@ -28,7 +29,10 @@ export function allocateReceiptAdjustments(
     if (items.length === 0 || bankMilliunits === 0) {
         return draft;
     }
-    if (!items.every((line) => line.category && isBankSigned(line.amountMilliunits, bankMilliunits))) {
+    if (
+        !items.some((line) => line.category) ||
+        !items.every((line) => isBankSigned(line.amountMilliunits, bankMilliunits))
+    ) {
         return draft;
     }
 
@@ -44,7 +48,7 @@ export function allocateReceiptAdjustments(
     const lines: ReceiptSplitDraftLineDto[] = groups.map((group, index) => ({
         amountMilliunits: group.amountMilliunits + (shares[index] ?? 0) + (index === largest ? leftover : 0),
         memo: joinedMemo(group.memos),
-        category: group.category,
+        ...(group.category ? { category: group.category } : {}),
     }));
     if (
         totalOf(lines) !== bankMilliunits ||
@@ -55,19 +59,18 @@ export function allocateReceiptAdjustments(
     return { kind: lines.length <= 1 ? 'single' : 'split', source: draft.source, lines };
 }
 
+/** Uncategorized items are never merged: each may belong somewhere different. */
 function groupByCategory(items: readonly ReceiptSplitDraftLineDto[]): CategoryGroup[] {
     const groups = new Map<string, CategoryGroup>();
-    for (const line of items) {
-        if (!line.category) {
-            continue;
-        }
-        const group = groups.get(line.category.id) ?? { category: line.category, amountMilliunits: 0, memos: [] };
+    for (const [index, line] of items.entries()) {
+        const key = line.category ? `category:${line.category.id}` : `line:${index}`;
+        const group = groups.get(key) ?? { category: line.category, amountMilliunits: 0, memos: [] };
         group.amountMilliunits += line.amountMilliunits;
         const memo = line.memo?.trim();
         if (memo) {
             group.memos.push(memo);
         }
-        groups.set(line.category.id, group);
+        groups.set(key, group);
     }
     return [...groups.values()];
 }

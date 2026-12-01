@@ -84,6 +84,7 @@ type ClassifyStageProps = {
     receipt?: {
         overlay: ReceiptOverlayModel | undefined;
         asking: boolean;
+        categorizing?: boolean;
         error: string | null;
         capture: ReceiptCaptureState | null;
     };
@@ -289,6 +290,12 @@ export function ClassifyStage({
                     <p className={classes.llmBanner}>
                         <Loader size={14} color="gray" />
                         Looking up receipt…
+                    </p>
+                ) : null}
+                {receipt?.categorizing && receipt.overlay && !splitLines && !decision ? (
+                    <p className={classes.llmBanner}>
+                        <Loader size={14} color="gray" />
+                        Categorizing receipt lines…
                     </p>
                 ) : null}
             </div>

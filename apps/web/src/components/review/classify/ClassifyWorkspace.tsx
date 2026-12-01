@@ -310,6 +310,7 @@ export function ClassifyFocus({
                         : {
                               overlay: receipt.overlay,
                               asking: receipt.isPending,
+                              categorizing: receipt.isCategorizing,
                               error: receipt.errorMessage,
                               capture: canCaptureReceipt(displayItem) ? capture : null,
                           }

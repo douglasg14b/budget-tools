@@ -80,7 +80,7 @@ function matchCatalog(
 }
 
 /** Strip emoji/variation selectors so "🛒 Household Supplies" matches the pick-list name. */
-function foldLabel(value: string): string {
+export function foldLabel(value: string): string {
     return value
         .trim()
         .replace(/\p{Extended_Pictographic}/gu, '')
