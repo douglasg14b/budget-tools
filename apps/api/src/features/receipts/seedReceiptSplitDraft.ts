@@ -14,6 +14,9 @@ export type SeedReceiptSplitDraftInput = {
     readonly reimbursableCategory: ReceiptSplitDraftCategoryDto | null;
 };
 
+/** The row for what the read lines leave unexplained against the bank charge. */
+export const RECEIPT_DIFFERENCE_MEMO = 'Receipt difference';
+
 type ParsedExtract = {
     readonly taxMilliunits: number;
     readonly discountMilliunits: number;
@@ -23,8 +26,11 @@ type ParsedExtract = {
 
 /**
  * A written reimbursable amount wins: its share goes to the reimbursable category and the rest
- * stays for the reviewer. Otherwise gated line amounts may own cents only when they already sum
- * to the bank charge, and names get equal shares of the bank. One name is not a fake split.
+ * stays for the reviewer. Otherwise the read line amounts seed the split whenever every line has
+ * one, gated or not: whatever they leave unexplained against the bank charge (a fee the read
+ * missed, a misread line) rides along as a "Receipt difference" row that the categorizer spreads
+ * like tax. Only when a line has no amount do the names get equal shares of the bank. One name is
+ * not a fake split.
  */
 export function seedReceiptSplitDraft(input: SeedReceiptSplitDraftInput): ReceiptSplitDraftDto | null {
     const parsed = parseReceiptExtract(input.extractJson);
@@ -50,11 +56,10 @@ export function seedReceiptSplitDraft(input: SeedReceiptSplitDraftInput): Receip
         return null;
     }
 
-    const gatedLines =
-        input.extractStatus === 'gated' ? gatedSplitLines(namedLines, parsed, input.bankMilliunits) : null;
-    const source = gatedLines ? 'lines' : 'equal-shares';
+    const lineRows = receiptLineRows(namedLines, parsed, input.bankMilliunits);
+    const source = lineRows ? 'lines' : 'equal-shares';
     const amounts =
-        gatedLines ??
+        lineRows ??
         equalShareBankMilliunits(input.bankMilliunits, namedLines.length).map((amount, index) => ({
             amountMilliunits: amount,
             memo: namedLines[index]?.name ?? null,
@@ -65,7 +70,7 @@ export function seedReceiptSplitDraft(input: SeedReceiptSplitDraftInput): Receip
 
 /**
  * The item lines a draft is seeded from. A `lines` draft lists these first, in this order,
- * followed by its Tax, Discount, and Tip rows.
+ * followed by its Tax, Discount, Tip, and Receipt difference rows.
  */
 export function namedReceiptLines(lines: readonly ReceiptExtractLine[]): ReceiptExtractLine[] {
     return lines.filter((line) => line.name.trim());
@@ -98,7 +103,7 @@ function reimbursableSplitDraft(
     };
 }
 
-function gatedSplitLines(
+function receiptLineRows(
     namedLines: readonly ReceiptExtractLine[],
     parsed: ParsedExtract,
     bankMilliunits: number,
@@ -131,7 +136,7 @@ function gatedSplitLines(
     }
     const sum = rows.reduce((total, row) => total + row.amountMilliunits, 0);
     if (sum !== bankMilliunits) {
-        return null;
+        rows.push({ amountMilliunits: bankMilliunits - sum, memo: RECEIPT_DIFFERENCE_MEMO });
     }
     return rows;
 }

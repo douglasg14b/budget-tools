@@ -55,11 +55,42 @@ describe('seedReceiptSplitDraft', () => {
         });
     });
 
-    it('falls back to equal bank shares when gated amounts do not match the bank', () => {
+    it('keeps the read amounts of an ungated receipt and carries the gap as a difference row', () => {
+        // Snack pack 3.50 + soda 3.00 + cookies 30.00 + tip 2.00 = 38.50; the charge is 39.60.
+        const draft = seedReceiptSplitDraft({
+            extractStatus: 'ungated',
+            totalsDisagree: false,
+            bankMilliunits: -39_600,
+            extractJson: JSON.stringify({
+                taxMilliunits: 0,
+                discountMilliunits: 0,
+                tipMilliunits: 2000,
+                lines: [
+                    { name: "Kid's Snack Pack", amountMilliunits: 3500, quantity: 1 },
+                    { name: 'Italian Soda', amountMilliunits: 3000, quantity: 1 },
+                    { name: 'Cookie', amountMilliunits: 30_000, quantity: 2 },
+                ],
+            }),
+            reimbursableCategory: null,
+        });
+        expect(draft).toEqual({
+            kind: 'split',
+            source: 'lines',
+            lines: [
+                { amountMilliunits: -3500, memo: "Kid's Snack Pack" },
+                { amountMilliunits: -3000, memo: 'Italian Soda' },
+                { amountMilliunits: -30_000, memo: 'Cookie' },
+                { amountMilliunits: -2000, memo: 'Tip' },
+                { amountMilliunits: -1100, memo: 'Receipt difference' },
+            ],
+        });
+    });
+
+    it('carries a gated receipt that differs from the bank charge as a difference row too', () => {
         const draft = seedReceiptSplitDraft({
             extractStatus: 'gated',
             totalsDisagree: false,
-            bankMilliunits: -9000,
+            bankMilliunits: -7500,
             extractJson: JSON.stringify({
                 taxMilliunits: 0,
                 discountMilliunits: 0,
@@ -70,13 +101,32 @@ describe('seedReceiptSplitDraft', () => {
             }),
             reimbursableCategory: null,
         });
+        expect(draft?.source).toBe('lines');
+        expect(draft?.lines.at(-1)).toEqual({ amountMilliunits: 200, memo: 'Receipt difference' });
+    });
+
+    it('falls back to equal bank shares only when a line amount could not be read', () => {
+        const draft = seedReceiptSplitDraft({
+            extractStatus: 'ungated',
+            totalsDisagree: false,
+            bankMilliunits: -9000,
+            extractJson: JSON.stringify({
+                taxMilliunits: 0,
+                discountMilliunits: 0,
+                lines: [
+                    { name: 'Coffee', amountMilliunits: 4500, quantity: 1 },
+                    { name: 'Muffin', amountMilliunits: null, quantity: 1 },
+                ],
+            }),
+            reimbursableCategory: null,
+        });
         expect(draft?.kind).toBe('split');
         expect(draft?.source).toBe('equal-shares');
         expect(draft?.lines.map((line) => line.amountMilliunits).reduce((sum, amount) => sum + amount, 0)).toBe(-9000);
         expect(draft?.lines.map((line) => line.memo)).toEqual(['Coffee', 'Muffin']);
     });
 
-    it('does not invent a split for one ungated name', () => {
+    it('does not invent a split for one name without an amount', () => {
         expect(
             seedReceiptSplitDraft({
                 extractStatus: 'ungated',
@@ -85,7 +135,7 @@ describe('seedReceiptSplitDraft', () => {
                 extractJson: JSON.stringify({
                     taxMilliunits: 0,
                     discountMilliunits: 0,
-                    lines: [{ name: 'Milk', amountMilliunits: 4100, quantity: 1 }],
+                    lines: [{ name: 'Milk', amountMilliunits: null, quantity: 1 }],
                 }),
                 reimbursableCategory: null,
             }),
@@ -189,18 +239,10 @@ describe('seedReceiptSplitDraft', () => {
                     extractJson: kroger(reimbursable),
                     reimbursableCategory: category,
                 })?.lines.map((line) => line.memo);
-            expect(lineDraft({ writtenText: 'Reimb', amountMilliunits: null }, TRANSIENT)).toEqual([
-                'COFFEE PC',
-                'VANILLA',
-            ]);
-            expect(lineDraft({ writtenText: 'Reimb $250', amountMilliunits: 250_000 }, TRANSIENT)).toEqual([
-                'COFFEE PC',
-                'VANILLA',
-            ]);
-            expect(lineDraft({ writtenText: 'Reimb $5', amountMilliunits: 5000 }, null)).toEqual([
-                'COFFEE PC',
-                'VANILLA',
-            ]);
+            const lineMemos = ['COFFEE PC', 'VANILLA', 'Tax', 'Discount', 'Receipt difference'];
+            expect(lineDraft({ writtenText: 'Reimb', amountMilliunits: null }, TRANSIENT)).toEqual(lineMemos);
+            expect(lineDraft({ writtenText: 'Reimb $250', amountMilliunits: 250_000 }, TRANSIENT)).toEqual(lineMemos);
+            expect(lineDraft({ writtenText: 'Reimb $5', amountMilliunits: 5000 }, null)).toEqual(lineMemos);
         });
     });
 });

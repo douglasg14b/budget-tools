@@ -119,14 +119,31 @@ describe('receipt lookup line categories', () => {
         expect(request?.user).not.toContain('8120');
     });
 
-    it('does not ask the model for equal-share or ungated drafts', async () => {
-        const ungated = await preview('ungated');
-        expect(ungated.splitDraft?.source).toBe('equal-shares');
+    it('categorizes an ungated draft and spreads the unexplained gap like tax', async () => {
+        complete.mockResolvedValue(
+            picks({ lineIndex: 0, categoryName: 'Dining Out' }, { lineIndex: 1, categoryName: 'Dining Out' }),
+        );
         // Lines without the tax and discount sum to 7.70, not the 8.12 charge.
         const short = JSON.stringify({ ...JSON.parse(EXTRACT), taxMilliunits: 0, discountMilliunits: 0 });
-        const mismatched = await preview('gated', short);
-        expect(mismatched.splitDraft?.source).toBe('equal-shares');
-        expect(mismatched.splitDraft?.lines.some((line) => line.category)).toBe(false);
+        const result = await preview('ungated', short);
+        expect(result.splitDraft).toEqual({
+            kind: 'single',
+            source: 'lines',
+            lines: [{ amountMilliunits: -8120, memo: 'Coffee; Muffin', category: DINING }],
+        });
+    });
+
+    it('does not ask the model for an equal-share draft', async () => {
+        const unread = JSON.stringify({
+            ...JSON.parse(EXTRACT),
+            lines: [
+                { name: 'Coffee', amountMilliunits: 4500, quantity: 1 },
+                { name: 'Muffin', amountMilliunits: null, quantity: 1 },
+            ],
+        });
+        const result = await preview('ungated', unread);
+        expect(result.splitDraft?.source).toBe('equal-shares');
+        expect(result.splitDraft?.lines.some((line) => line.category)).toBe(false);
         expect(complete).not.toHaveBeenCalled();
     });
 

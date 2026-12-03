@@ -39,6 +39,8 @@ export type ReceiptOverlayModel = {
     readonly closeMatchCount: number;
     /** "Reimbursable" is written on the receipt. */
     readonly reimbursable: ReceiptReimbursableNote | null;
+    /** What the read lines, tax, discount, and tip add up to; null when a line's amount was not read. */
+    readonly readTotalMilliunits: number | null;
 };
 
 type UseReceiptOverlayResult = {
@@ -227,6 +229,7 @@ export function useReceiptOverlay({
                     : null,
               closeMatchCount: match?.closeMatches.length ?? 0,
               reimbursable: parseReceiptExtract(receipt.extractJson)?.reimbursable ?? null,
+              readTotalMilliunits: readTotalMilliunits(receipt.extractJson),
           }
         : undefined;
 
@@ -238,11 +241,13 @@ export function useReceiptOverlay({
           practiceMatchQuery.isFetching;
     const extractPending =
         live && currentEnabled && Boolean(receiptId) && receiptQuery.data === undefined && receiptQuery.isFetching;
-    // A gated receipt's lines go to the model inside the lookup, which can take several seconds
+    // A read receipt's lines go to the model inside the lookup, which can take several seconds
     // after the receipt itself shows. That includes the refetch once a receipt is bound, while the
     // previous (draft-less) answer is still cached.
     const isCategorizing =
-        currentEnabled && extractStatus === 'gated' && (live ? lookupQuery.isFetching : practiceMatchQuery.isFetching);
+        currentEnabled &&
+        (extractStatus === 'gated' || extractStatus === 'ungated') &&
+        (live ? lookupQuery.isFetching : practiceMatchQuery.isFetching);
 
     return {
         errorMessage: formatReceiptError(
@@ -254,6 +259,23 @@ export function useReceiptOverlay({
         overlay,
         splitDraft: match?.splitDraft ?? null,
     };
+}
+
+/** Same named lines the server seeds a split from. */
+function readTotalMilliunits(extractJson: string | null | undefined): number | null {
+    const parsed = parseReceiptExtract(extractJson ?? null);
+    const lines = parsed?.lines.filter((line) => line.name.trim()) ?? [];
+    if (!parsed || lines.length === 0) {
+        return null;
+    }
+    let total = parsed.taxMilliunits - parsed.discountMilliunits + parsed.tipMilliunits;
+    for (const line of lines) {
+        if (line.amountMilliunits == null) {
+            return null;
+        }
+        total += line.amountMilliunits;
+    }
+    return total;
 }
 
 function usePrefetchReceiptLookup(item: CategorizationQueueItemDto | undefined, live: boolean): void {

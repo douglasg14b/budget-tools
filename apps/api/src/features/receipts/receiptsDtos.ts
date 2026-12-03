@@ -94,8 +94,9 @@ export type ReceiptSplitDraftCategoryDto = {
 };
 
 /**
- * Where the draft's amounts came from: the written reimbursable share, the gated line amounts
- * (which sum exactly to the bank charge), or equal shares of the bank charge per line name.
+ * Where the draft's amounts came from: the written reimbursable share, the read line amounts
+ * (with a "Receipt difference" row when they fall short of or exceed the bank charge), or equal
+ * shares of the bank charge per line name when a line's amount could not be read.
  */
 export type ReceiptSplitDraftSource = 'reimbursable' | 'lines' | 'equal-shares';
 

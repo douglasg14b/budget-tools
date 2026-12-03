@@ -115,10 +115,22 @@ function extractStatusCopy(overlay: ReceiptOverlayModel): string {
         case 'gated':
             return 'Extract matches the printed total.';
         case 'ungated':
-            return 'Amounts need a look before they can own cents.';
+            return ungatedCopy(overlay);
         case 'failed':
             return 'Couldn’t read this receipt.';
         case null:
             return 'Extract status unknown.';
     }
+}
+
+/** Says why the split looks the way it does when the read lines don't reach the printed total. */
+function ungatedCopy(overlay: ReceiptOverlayModel): string {
+    const read = overlay.readTotalMilliunits;
+    if (read == null) {
+        return 'Some line amounts couldn’t be read, so the split uses even shares.';
+    }
+    if (overlay.printedMilliunits == null || read === overlay.printedMilliunits) {
+        return 'Amounts need a look before they can own cents.';
+    }
+    return `Lines add up to ${formatYnabAmount(read)} of the ${formatYnabAmount(overlay.printedMilliunits)} total; the difference is spread across the split.`;
 }
