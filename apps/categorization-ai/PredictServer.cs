@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
@@ -6,8 +5,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Serilog;
+using Serilog.Events;
 using YnabCategoryAi.ML;
 
 namespace YnabCategoryAi;
@@ -51,27 +50,21 @@ public static class PredictServer
       WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
       builder.WebHost.UseUrls($"http://0.0.0.0:{serverSettings.Port}");
       builder.Services.AddSingleton(session);
-      // ASP.NET Core's own request logging can't be filtered by path, so it is turned down here and
-      // the middleware below logs requests instead, minus the 30s container health check. Startup
-      // lines come from Microsoft.Hosting.Lifetime, which this leaves alone.
-      builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+      // Route ASP.NET Core's logging into the Serilog logger SessionLog built, instead of the
+      // default console logger, whose multi-line output Serilog would otherwise re-wrap line by line.
+      builder.Services.AddSerilog();
 
       WebApplication app = builder.Build();
 
-      app.Use(async (context, next) =>
-      {
-        long started = Stopwatch.GetTimestamp();
-        await next();
-        if (!context.Request.Path.StartsWithSegments("/health"))
-        {
-          Log.Information(
-            "HTTP {Method} {Path} -> {StatusCode} in {ElapsedMs:0.0}ms",
-            context.Request.Method,
-            context.Request.Path.Value,
-            context.Response.StatusCode,
-            Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-        }
-      });
+      // One line per request. The container health check fires every 30s, so it is logged at
+      // Verbose, below SessionLog's minimum, and never written.
+      app.UseSerilogRequestLogging(options =>
+        options.GetLevel = (context, _, exception) =>
+          exception is not null || context.Response.StatusCode >= StatusCodes.Status500InternalServerError
+            ? LogEventLevel.Error
+            : context.Request.Path.StartsWithSegments("/health")
+              ? LogEventLevel.Verbose
+              : LogEventLevel.Information);
 
       app.MapGet("/health", (ScoringSession scoringSession) =>
         Results.Json(new

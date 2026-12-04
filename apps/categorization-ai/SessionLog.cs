@@ -49,6 +49,9 @@ public static class SessionLog
 
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Debug()
+            // ASP.NET Core's per-request lines (start, endpoint, result, finish) are replaced by one
+            // request-logging line in serve mode (PredictServer). Lifetime/startup lines are kept.
+            .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
             .WriteTo.File(
                 path,
                 shared: true,
