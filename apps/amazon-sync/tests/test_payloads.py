@@ -192,6 +192,30 @@ class OrderTest(unittest.TestCase):
         payload = payloads.order_payload(order(), "111-0000000-0000001", charged_total=None)
         self.assertIsNone(payload["order"]["promotion"])
 
+    def test_promotion_comes_from_the_summary_when_the_library_keeps_one_line(self):
+        # Two Subscribe & Save lines (-3.00, -1.50); the library only parses the first.
+        payload = payloads.order_payload(
+            order(subtotal=30.0, subscription_discount=-3.0, total_before_tax=25.5),
+            "111-0000000-0000001",
+            charged_total=None,
+        )
+        self.assertEqual(payload["order"]["promotion"], 4.5)
+
+    def test_free_shipping_is_netted_and_is_not_a_promotion(self):
+        payload = payloads.order_payload(
+            order(subtotal=30.0, shipping_total=2.99, free_shipping=-2.99, coupon_savings=-1.0, total_before_tax=29.0),
+            "111-0000000-0000001",
+            charged_total=None,
+        )
+        self.assertEqual(payload["order"]["shipping"], 0.0)
+        self.assertEqual(payload["order"]["promotion"], 1.0)
+
+    def test_summary_with_nothing_between_falls_back_to_discount_fields(self):
+        payload = payloads.order_payload(
+            order(subtotal=30.0, total_before_tax=30.0), "111-0000000-0000001", charged_total=None
+        )
+        self.assertIsNone(payload["order"]["promotion"])
+
     def test_maps_order_fields(self):
         payload = payloads.order_payload(
             order(shipping_total=4.99, estimated_tax=1.25, items=[item(), item(title="Second", asin=None)]),

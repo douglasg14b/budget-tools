@@ -1,3 +1,5 @@
 # Desktop only: the venv `pnpm amazon:refresh-cookies` logs in with. Never installed in the
 # service image, and kept out of .venv so check_jar can prove a jar works without a browser.
-amazon-orders[browser]==4.6.0
+# Keep in step with requirements.txt.
+amazon-orders[browser]==6.0.0
+amazon-auth[browser]==1.1.3

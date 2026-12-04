@@ -214,7 +214,11 @@ changes. The Python service returns the **same JSON payload shapes** the current
 ### Phase 1 — Python sync service
 
 **Built 2026-10-03.** `apps/amazon-sync/`: stdlib `ThreadingHTTPServer`, the only
-dependency is `amazon-orders==4.6.0`. `pnpm dev:amazon-sync` runs it locally (it
+dependency is `amazon-orders==4.6.0` (now 6.0.0 + `amazon-auth` 1.1.3, since 2026-12-03:
+Amazon moved transactions to a Next.js page that 4.6.0 can't parse; newer versions write
+the cookie jar as a list of cookie objects instead of `{name: value}`, name the Playwright
+forms `amazonauth.contrib…`, and read every `AMAZON_<KEY>` env var as config, hence
+`AMAZON_SYNC_COOKIE_JAR_PATH`). `pnpm dev:amazon-sync` runs it locally (it
 creates its own venv on first run), `pnpm test:amazon-sync` runs its 30 tests. It
 departs from the bullets below in three places:
 

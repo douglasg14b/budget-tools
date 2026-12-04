@@ -10,7 +10,9 @@ The jar comes from S3 when AMAZON_COOKIES_S3_BUCKET is set, otherwise from a fil
     AMAZON_COOKIES_S3_REGION             default us-east-1
     AMAZON_COOKIES_S3_FORCE_PATH_STYLE   default true
 
-    AMAZON_COOKIE_JAR_PATH               a local jar (read, never written)
+    AMAZON_SYNC_COOKIE_JAR_PATH          a local jar (read, never written). Not AMAZON_COOKIE_JAR_PATH:
+                                         amazon-orders reads every AMAZON_<KEY> as its own config, and
+                                         would then use that jar directly and write to it.
 
     AMAZON_DOMAIN                        default amazon.com
     AMAZON_SYNC_HOST                     default 0.0.0.0 (inside a container); the dev launcher uses 127.0.0.1
@@ -56,12 +58,12 @@ def jar_source_from_env() -> Optional[JarSource]:
         )
         return S3JarSource(client, bucket, _env("AMAZON_COOKIES_S3_KEY") or DEFAULT_S3_KEY)
 
-    jar_path = _env("AMAZON_COOKIE_JAR_PATH")
+    jar_path = _env("AMAZON_SYNC_COOKIE_JAR_PATH")
     if jar_path:
         return FileJarSource(Path(jar_path))
 
     logger.error(
-        "No cookie jar configured. Set AMAZON_COOKIES_S3_* (production) or AMAZON_COOKIE_JAR_PATH (a local file)."
+        "No cookie jar configured. Set AMAZON_COOKIES_S3_* (production) or AMAZON_SYNC_COOKIE_JAR_PATH (a local file)."
     )
     return None
 

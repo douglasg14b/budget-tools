@@ -30,13 +30,13 @@ if (!syncUrlSetting) {
 const syncUrl = new URL(syncUrlSetting);
 
 // The service reads the jar from S3 when AMAZON_COOKIES_S3_BUCKET is set (the same object
-// production reads), otherwise from AMAZON_COOKIE_JAR_PATH.
+// production reads), otherwise from AMAZON_SYNC_COOKIE_JAR_PATH.
 const env = { ...process.env };
 if (!process.env.AMAZON_COOKIES_S3_BUCKET?.trim()) {
-    const jarSetting = process.env.AMAZON_COOKIE_JAR_PATH?.trim();
+    const jarSetting = process.env.AMAZON_SYNC_COOKIE_JAR_PATH?.trim();
     if (!jarSetting) {
         console.error(
-            'Set AMAZON_COOKIES_S3_* (the jar `pnpm amazon:refresh-cookies` uploads) or AMAZON_COOKIE_JAR_PATH (a local jar).',
+            'Set AMAZON_COOKIES_S3_* (the jar `pnpm amazon:refresh-cookies` uploads) or AMAZON_SYNC_COOKIE_JAR_PATH (a local jar).',
         );
         process.exit(1);
     }
@@ -45,7 +45,7 @@ if (!process.env.AMAZON_COOKIES_S3_BUCKET?.trim()) {
         // Start anyway: every call answers COOKIES_MISSING, which is what the API should see.
         console.warn(`No Amazon cookie jar at ${jarPath} yet; the service will report COOKIES_MISSING.`);
     }
-    env.AMAZON_COOKIE_JAR_PATH = jarPath;
+    env.AMAZON_SYNC_COOKIE_JAR_PATH = jarPath;
 }
 
 if (await isServiceHealthy()) {

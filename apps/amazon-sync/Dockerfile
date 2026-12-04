@@ -14,7 +14,7 @@
 #
 #   docker build -t amazon-sync apps/amazon-sync
 #   docker run --rm -p 4022:4022 -v "<dir with cookies.json>:/jar:ro" \
-#     -e AMAZON_COOKIE_JAR_PATH=/jar/cookies.json amazon-sync
+#     -e AMAZON_SYNC_COOKIE_JAR_PATH=/jar/cookies.json amazon-sync
 FROM python:3.12-slim
 
 WORKDIR /app

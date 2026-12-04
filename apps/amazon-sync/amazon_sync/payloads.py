@@ -104,7 +104,7 @@ def order_payload(order: Any, requested_order_id: str, charged_total: Optional[f
             "id": order.order_number or requested_order_id,
             "date": placed.isoformat() if placed else None,
             "total": order.grand_total if order.grand_total else charged_total,
-            "shipping": order.shipping_total,
+            "shipping": net_shipping(order),
             "tax": order.estimated_tax,
             "promotion": promotion_total(order),
             # Amazon's "Item(s) Subtotal": what the items must add up to. The API's
@@ -133,9 +133,28 @@ def charged_total(order_transactions: Iterable[Any]) -> Optional[float]:
     return round(sum(charges), 2) if charges else None
 
 
+def net_shipping(order: Any) -> Optional[float]:
+    """Shipping actually paid: Amazon lists shipping, then a "FREE Shipping" line that cancels it."""
+    if order.shipping_total is None:
+        return None
+    return round(order.shipping_total + (getattr(order, "free_shipping", None) or 0), 2)
+
+
 def promotion_total(order: Any) -> Optional[float]:
-    # The library reports discounts as negative numbers; the MCP sent the magnitude
-    # (`{ amount: 7.05, formatted: '-$7.05' }`), and the splitter expects it positive.
+    """Every discount on the order, as a positive magnitude (the MCP's convention, which the splitter expects).
+
+    Taken from Amazon's own summary: whatever lies between the items plus net shipping (and
+    gift wrap) and "Total before tax". The per-discount fields can't be summed instead: the
+    library keeps only the first line of a kind, so an order with two Subscribe & Save lines
+    (-$4.70, -$2.35) reported $4.70 of a $7.05 discount. Without a "Total before tax", or if
+    the summary holds an unknown charge that leaves nothing, fall back to those fields.
+    """
+    total_before_tax = getattr(order, "total_before_tax", None)
+    shipping = net_shipping(order) or 0
+    if total_before_tax is not None and order.subtotal is not None:
+        summary = round(order.subtotal + shipping + (getattr(order, "gift_wrap", None) or 0) - total_before_tax, 2)
+        if summary > 0:
+            return summary
     parts = [order.subscription_discount, order.coupon_savings, order.promotion_applied]
     present = [abs(part) for part in parts if part]
     return round(sum(present), 2) if present else None
