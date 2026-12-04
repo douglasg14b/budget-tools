@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Serilog;
 using YnabCategoryAi.ML;
 
@@ -49,6 +50,10 @@ public static class PredictServer
       WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
       builder.WebHost.UseUrls($"http://0.0.0.0:{serverSettings.Port}");
       builder.Services.AddSingleton(session);
+      // ASP.NET Core logs every request at Information (start, endpoint, result, finish), so the
+      // 30s container health check alone fills the log. Endpoint failures are logged explicitly
+      // below; startup lines come from Microsoft.Hosting.Lifetime, which this leaves alone.
+      builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 
       WebApplication app = builder.Build();
 
