@@ -111,6 +111,13 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(encoded)
 
+    def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
+        # The container health check hits /health every 30s; a successful one is not worth a line.
+        # A failing one still logs, through the error paths above.
+        if urlsplit(self.path).path.rstrip("/") == "/health":
+            return
+        super().log_request(code, size)
+
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - stdlib signature
         logger.info("%s %s", self.address_string(), format % args)
 

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
+using Serilog.Events;
 using YnabCategoryAi.ML;
 
 namespace YnabCategoryAi;
@@ -49,8 +50,21 @@ public static class PredictServer
       WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
       builder.WebHost.UseUrls($"http://0.0.0.0:{serverSettings.Port}");
       builder.Services.AddSingleton(session);
+      // Route ASP.NET Core's logging into the Serilog logger SessionLog built, instead of the
+      // default console logger, whose multi-line output Serilog would otherwise re-wrap line by line.
+      builder.Services.AddSerilog();
 
       WebApplication app = builder.Build();
+
+      // One line per request. The container health check fires every 30s, so it is logged at
+      // Verbose, below SessionLog's minimum, and never written.
+      app.UseSerilogRequestLogging(options =>
+        options.GetLevel = (context, _, exception) =>
+          exception is not null || context.Response.StatusCode >= StatusCodes.Status500InternalServerError
+            ? LogEventLevel.Error
+            : context.Request.Path.StartsWithSegments("/health")
+              ? LogEventLevel.Verbose
+              : LogEventLevel.Information);
 
       app.MapGet("/health", (ScoringSession scoringSession) =>
         Results.Json(new
