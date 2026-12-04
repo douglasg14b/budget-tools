@@ -30,8 +30,8 @@ from typing import Any, Optional
 # PlaywrightManualWafForm is left out on purpose: it is for AWS WAF picture puzzles, and
 # when tried it opened a visible window on plain amazon.com with nothing to solve.
 AUTH_FORMS_CLASSES = [
-    "amazonorders.contrib.browser.playwright.PlaywrightJSAuthForm",
-    "amazonorders.contrib.browser.playwright.PlaywrightAcicForm",
+    "amazonauth.contrib.browser.playwright.PlaywrightJSAuthForm",
+    "amazonauth.contrib.browser.playwright.PlaywrightAcicForm",
 ]
 
 # The cookies that carry the signed-in session. A jar missing any of them is not uploaded.
@@ -106,7 +106,9 @@ def main(argv: list[str]) -> int:
     if not jar.exists():
         print(f"Login reported success but no cookie jar was written to {jar}.", file=sys.stderr)
         return 1
-    names = set(json.loads(jar.read_text(encoding="utf-8")))
+    # amazon-orders 4.12 writes a list of cookie objects; older versions wrote {name: value}.
+    data = json.loads(jar.read_text(encoding="utf-8"))
+    names = {cookie["name"] for cookie in data} if isinstance(data, list) else set(data)
     missing = AUTH_COOKIE_NAMES - names
     if missing:
         print(f"The jar is missing session cookies: {', '.join(sorted(missing))}.", file=sys.stderr)

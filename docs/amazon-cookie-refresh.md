@@ -68,4 +68,5 @@ fetched, and reports `COOKIE_STORE_UNAVAILABLE` (not an expired session) if it n
 
 Local development: when `AMAZON_COOKIES_S3_BUCKET` is set in `.env.local`, `pnpm dev`'s
 amazon-sync reads the same S3 jar as production. Without it, it reads
-`AMAZON_COOKIE_JAR_PATH`.
+`AMAZON_SYNC_COOKIE_JAR_PATH`. (Not `AMAZON_COOKIE_JAR_PATH`: amazon-orders treats every
+`AMAZON_<KEY>` variable as its own config, so it would use that jar directly and write to it.)

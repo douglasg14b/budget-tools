@@ -179,8 +179,12 @@ function cookieNames(jar) {
     } catch {
         fail('The jar is not valid JSON.');
     }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        fail('The jar is not a JSON object of cookie names to values.');
+    // amazon-orders 4.12 writes a list of cookie objects; older versions wrote { name: value }.
+    if (Array.isArray(parsed)) {
+        return [...new Set(parsed.map((cookie) => cookie?.name).filter(Boolean))].sort();
+    }
+    if (!parsed || typeof parsed !== 'object') {
+        fail('The jar is not a JSON list of cookies or an object of cookie names to values.');
     }
     return Object.keys(parsed).sort();
 }
