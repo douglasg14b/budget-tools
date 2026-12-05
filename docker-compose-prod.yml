@@ -205,6 +205,9 @@ services:
         # the hop from Caddy to this host is then encrypted even though identity is not validated.
         ports:
             - '${WEB_PORT:-18443}:8443'
+        environment:
+            # Only the TLS entrypoint reads this; nginx's access log is always JSON.
+            LOG_FORMAT: json
         depends_on:
             - api
         healthcheck:

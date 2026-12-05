@@ -5,16 +5,17 @@ config in the Home-Lab repo under `servers/coolify/log-aggregation/`) parses any
 fields, so a record is always one line, including exceptions with stack traces. Without this, Docker ships each line
 of a stack trace as its own record.
 
-JSON output is switched on by `LOG_FORMAT=json`, which `docker-compose-prod.yml` sets on `migrator`, `api`, `scorer`
-and `amazon-sync`. Without it, they keep their human-readable output for local runs. Two services are set up
+JSON output is switched on by `LOG_FORMAT=json`, which `docker-compose-prod.yml` sets on `migrator`, `api`, `scorer`,
+`amazon-sync` and `web` (where only the TLS entrypoint, `docker/generate-self-signed-cert.sh`, reads it). Without it, they keep their human-readable output for local runs. Two services are set up
 differently:
 
 - `web`: nginx's access log is always JSON (`log_format json_access` in `apps/web/nginx.conf`). The health check's
   `/healthz` is not logged at all.
 - `cloudflared`: `TUNNEL_LOG_OUTPUT=json` switches on its own JSON format. It shares `time`, `level` and `message`, but
   its `time` has no milliseconds, it puts its own fields at the top level (`connIndex`, `ip`, `event`, `status`, ...),
-  and its `error` is a string. OpenObserve flattens our `error` object into `error_type`, `error_message` and
-  `error_stack`, so the two do not collide.
+  and its `error` is a string. OpenObserve flattens nested objects into underscore-joined columns, so our `error`
+  object should land as `error_type`, `error_message` and `error_stack` beside cloudflared's `error` string. That
+  has not been checked against a real OpenObserve yet.
 
 | Service | Where it is wired up |
 | --- | --- |
@@ -65,8 +66,6 @@ escaped or non-ASCII text can still go over; that has not been worth handling.
 - nginx's error log, which has no JSON format. Its lines are single lines, and the image sets it to `warn` so a
   start does not write a line per worker. Missing files are not logged there (`log_not_found off`); the access log
   already has the 404.
-- The self-signed certificate entrypoint (`docker/generate-self-signed-cert.sh`) in `api` and `web`, which prints a
-  few lines before the process starts.
 - A runtime crash before the logger is installed (a syntax error, a missing module).
 - `transactions-retrieval` runs as a Coolify scheduled task through `docker exec`. Its output goes to the task's
   log in Coolify, not the container's stdout, so the drain never sees it either way.
