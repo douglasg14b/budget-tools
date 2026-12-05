@@ -96,8 +96,11 @@ class AmazonClient:
     def check_auth(self) -> None:
         with self._lock:
             session = self._authenticated_session()
-            # login() trusts any jar holding `x-main`, so prove it with one real page.
+            # login() trusts any jar holding `x-main`, so prove it with real pages. Both are needed:
+            # Amazon can keep serving Your Payments while it sends every order page to "confirm
+            # your sign-in" (seen 2026-12-05), and a sync needs both.
             self._call(lambda: AmazonTransactions(session).get_transactions(days=1, keep_paging=False))
+            self._call(lambda: session.check_response(session.get(session.config.constants.SESSION_CHECK_URL)))
 
     def transactions(self, start: date, end: date) -> dict[str, Any]:
         with self._lock:
