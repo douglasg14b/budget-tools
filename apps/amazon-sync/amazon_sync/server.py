@@ -37,7 +37,13 @@ def build_server(client: AmazonSource, host: str, port: int) -> ThreadingHTTPSer
     # Threaded so /health answers during a long sync. AmazonClient holds its own lock,
     # so the Amazon calls themselves still run one at a time.
     handler = type("AmazonSyncHandler", (_Handler,), {"client": client})
-    return ThreadingHTTPServer((host, port), handler)
+    return _Server((host, port), handler)
+
+
+class _Server(ThreadingHTTPServer):
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        # socketserver's default prints the traceback straight to stderr, one line at a time.
+        logger.exception("Error handling a request from %s", client_address[0])
 
 
 class _Handler(BaseHTTPRequestHandler):

@@ -1,3 +1,5 @@
+// First: switches console output to single-line JSON (LOG_FORMAT=json) before any other module loads.
+import '@budget-tools/logging/json-console';
 import 'reflect-metadata';
 
 import { readFileSync } from 'node:fs';

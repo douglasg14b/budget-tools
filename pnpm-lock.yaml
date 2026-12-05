@@ -75,6 +75,9 @@ importers:
       '@budget-tools/db':
         specifier: workspace:^
         version: link:../../packages/db
+      '@budget-tools/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
       '@modelcontextprotocol/sdk':
         specifier: ^1.30.0
         version: 1.30.0(zod@4.4.3)
@@ -330,6 +333,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@budget-tools/logging':
+        specifier: workspace:*
+        version: link:../logging
       env-var:
         specifier: ^7.5.0
         version: 7.5.0
@@ -368,6 +374,12 @@ importers:
       '@budget-tools/eslint-config':
         specifier: workspace:*
         version: link:../config-eslint
+      '@types/node':
+        specifier: ^20.14.0
+        version: 20.17.10
+      vitest:
+        specifier: ^2.1.1
+        version: 2.1.8(@types/node@20.17.10)(lightningcss@1.33.0)(terser@5.51.2)
 
   packages/shared-node:
     devDependencies:

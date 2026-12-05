@@ -28,9 +28,12 @@ from typing import Optional
 
 from .amazon import AmazonClient
 from .jar_source import FileJarSource, JarSource, S3JarSource, s3_client
+from .logjson import configure_logging
 from .server import build_server
 
 DEFAULT_S3_KEY = "cookies.json"
+
+logger = logging.getLogger(__name__)
 
 
 def jar_source_from_env() -> Optional[JarSource]:
@@ -42,7 +45,7 @@ def jar_source_from_env() -> Optional[JarSource]:
             if not _env(name)
         ]
         if missing:
-            print(f"AMAZON_COOKIES_S3_BUCKET is set but {', '.join(missing)} is not.", file=sys.stderr)
+            logger.error("AMAZON_COOKIES_S3_BUCKET is set but %s is not.", ", ".join(missing))
             return None
         client = s3_client(
             endpoint=_env("AMAZON_COOKIES_S3_ENDPOINT"),
@@ -57,15 +60,14 @@ def jar_source_from_env() -> Optional[JarSource]:
     if jar_path:
         return FileJarSource(Path(jar_path))
 
-    print(
-        "No cookie jar configured. Set AMAZON_COOKIES_S3_* (production) or AMAZON_COOKIE_JAR_PATH (a local file).",
-        file=sys.stderr,
+    logger.error(
+        "No cookie jar configured. Set AMAZON_COOKIES_S3_* (production) or AMAZON_COOKIE_JAR_PATH (a local file)."
     )
     return None
 
 
 def main() -> int:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    configure_logging()
     source = jar_source_from_env()
     if source is None:
         return 2
@@ -74,7 +76,7 @@ def main() -> int:
     port = int(os.environ.get("AMAZON_SYNC_PORT", "4022"))
     client = AmazonClient(source, os.environ.get("AMAZON_DOMAIN", "amazon.com"))
     server = build_server(client, host, port)
-    logging.getLogger(__name__).info("amazon-sync listening on http://%s:%d (jar: %s)", host, port, source.describe())
+    logger.info("amazon-sync listening on http://%s:%d (jar: %s)", host, port, source.describe())
     # `docker stop` sends SIGTERM; turn it into a normal exit so the cleanup below runs.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:

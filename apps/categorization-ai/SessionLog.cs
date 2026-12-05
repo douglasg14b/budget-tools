@@ -4,6 +4,7 @@ using Serilog.Core;
 using Serilog.Events;
 using Serilog.Formatting;
 using Serilog.Formatting.Display;
+using Serilog.Parsing;
 
 namespace YnabCategoryAi;
 
@@ -44,7 +45,7 @@ public static class SessionLog
             }
         }
 
-        var formatter = new MessageTemplateTextFormatter(OutputTemplate);
+        ITextFormatter formatter = ConsoleFormatter(Environment.GetEnvironmentVariable("LOG_FORMAT"));
         TextWriter console = jsonStdout ? _stderr : _stdout;
 
         Log.Logger = new LoggerConfiguration()
@@ -74,6 +75,13 @@ public static class SessionLog
         return path;
     }
 
+    /// <summary>
+    /// Console formatter: one JSON object per line when <c>LOG_FORMAT=json</c> (docs/logging.md),
+    /// otherwise the same text template as the session log file.
+    /// </summary>
+    public static ITextFormatter ConsoleFormatter(string? logFormat) =>
+        logFormat == "json" ? new JsonLogFormatter() : new MessageTemplateTextFormatter(OutputTemplate);
+
     public static async Task ShutdownAsync()
     {
         await Log.CloseAndFlushAsync();
@@ -91,7 +99,7 @@ public static class SessionLog
     /// <summary>
     /// Writes formatted log events to a captured console stream (avoids recursion with Console.SetOut).
     /// </summary>
-    private sealed class TextWriterSink : ILogEventSink
+    public sealed class TextWriterSink : ILogEventSink
     {
         private readonly TextWriter _writer;
         private readonly ITextFormatter _formatter;
@@ -120,6 +128,13 @@ public static class SessionLog
 public sealed class SerilogTextWriter : TextWriter
 {
     private readonly StringBuilder _buffer = new();
+    private readonly ILogger? _logger;
+
+    /// <param name="logger">Target logger; defaults to <see cref="Log.Logger"/> at write time.</param>
+    public SerilogTextWriter(ILogger? logger = null)
+    {
+        _logger = logger;
+    }
 
     public override Encoding Encoding => Encoding.UTF8;
 
@@ -204,7 +219,11 @@ public sealed class SerilogTextWriter : TextWriter
         _buffer.Clear();
         if (!string.IsNullOrWhiteSpace(line))
         {
-            Log.Information("{Message}", line);
+            // The line is the whole template as one literal text token: no "Message" property
+            // (which JSON output would duplicate into context) and no template parsing of braces.
+            var template = new MessageTemplate(new MessageTemplateToken[] { new TextToken(line) });
+            (_logger ?? Log.Logger).Write(new LogEvent(
+                DateTimeOffset.Now, LogEventLevel.Information, null, template, Array.Empty<LogEventProperty>()));
         }
     }
 }

@@ -17,6 +17,18 @@ KEY_PATH="${CERT_DIR}/tls.key"
 # upstream check and any local curl still present SNI, and a mismatched SAN is a confusing failure.
 CERT_HOSTS="${TLS_CERT_HOSTS:-DNS:localhost,DNS:api,DNS:web,IP:127.0.0.1}"
 
+# One JSON line under LOG_FORMAT=json (docs/logging.md), plain text otherwise. The messages are
+# built from paths and SAN entries only, so they need no JSON escaping. busybox `date` has no
+# sub-second field, hence the fixed milliseconds.
+log() {
+    if [ "${LOG_FORMAT:-}" = "json" ]; then
+        printf '{"time":"%s","level":"info","message":"%s","logger":"tls-entrypoint"}\n' \
+            "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$1"
+    else
+        echo "$1"
+    fi
+}
+
 if [ ! -s "${CERT_PATH}" ] || [ ! -s "${KEY_PATH}" ]; then
     mkdir -p "${CERT_DIR}"
     # -nodes leaves the key unencrypted: there is no operator present at boot to type a passphrase.
@@ -28,9 +40,9 @@ if [ ! -s "${CERT_PATH}" ] || [ ! -s "${KEY_PATH}" ]; then
         -addext "subjectAltName=${CERT_HOSTS}" \
         >/dev/null 2>&1
     chmod 600 "${KEY_PATH}"
-    echo "Generated self-signed TLS certificate at ${CERT_PATH} (SAN: ${CERT_HOSTS})"
+    log "Generated self-signed TLS certificate at ${CERT_PATH} (SAN: ${CERT_HOSTS})"
 else
-    echo "Reusing existing TLS certificate at ${CERT_PATH}"
+    log "Reusing existing TLS certificate at ${CERT_PATH}"
 fi
 
 exec "$@"

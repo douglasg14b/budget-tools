@@ -42,7 +42,7 @@ export function logError(message: string, error?: unknown) {
     } else if (typeof error === 'string') {
         errorTxt = error;
     } else if (typeof error === 'number') {
-        errorTxt = error;
+        errorTxt = String(error);
     } else {
         errorTxt = JSON.stringify(error);
     }
