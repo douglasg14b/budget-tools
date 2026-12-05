@@ -30,6 +30,10 @@ RUN apk add --no-cache openssl
 # Replace the stock config: the default server block would shadow ours on port 80 and serve the
 # nginx welcome page instead of the SPA.
 RUN rm /etc/nginx/conf.d/default.conf
+# The stock error log level is `notice`, which writes a dozen lines on every start (one per
+# worker). The error log cannot be JSON (docs/logging.md), so keep it to warnings and errors.
+RUN sed -i 's|^error_log .*|error_log /var/log/nginx/error.log warn;|' /etc/nginx/nginx.conf \
+    && grep -q '^error_log /var/log/nginx/error.log warn;' /etc/nginx/nginx.conf
 COPY apps/web/nginx.conf /etc/nginx/conf.d/budget-tools.conf
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
 

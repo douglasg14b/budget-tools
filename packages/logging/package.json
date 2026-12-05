@@ -3,10 +3,16 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./json-console": "./src/installJsonConsole.ts"
+  },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
     "build": "tsc",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
     "lint:check": "eslint .",
     "lint:fix": "eslint --fix ."
   },
@@ -14,6 +20,8 @@
     "kleur": "^4.1.5"
   },
   "devDependencies": {
-    "@budget-tools/eslint-config": "workspace:*"
+    "@budget-tools/eslint-config": "workspace:*",
+    "@types/node": "^20.14.0",
+    "vitest": "^2.1.1"
   }
 }

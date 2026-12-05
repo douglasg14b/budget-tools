@@ -28,6 +28,7 @@ from typing import Optional
 
 from .amazon import AmazonClient
 from .jar_source import FileJarSource, JarSource, S3JarSource, s3_client
+from .logjson import configure_logging
 from .server import build_server
 
 DEFAULT_S3_KEY = "cookies.json"
@@ -65,7 +66,7 @@ def jar_source_from_env() -> Optional[JarSource]:
 
 
 def main() -> int:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    configure_logging()
     source = jar_source_from_env()
     if source is None:
         return 2

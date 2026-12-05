@@ -34,6 +34,8 @@ services:
             dockerfile: ./packages/db/Dockerfile
         environment:
             DB_CONNECTION_STRING: ${DB_CONNECTION_STRING}
+            # One JSON object per log line, for the log drain. See docs/logging.md.
+            LOG_FORMAT: json
         restart: 'no'
         networks:
             - budget-tools
@@ -46,6 +48,7 @@ services:
             DB_CONNECTION_STRING: ${DB_CONNECTION_STRING}
             API_PORT: 4020
             API_LISTEN_HOST: 0.0.0.0
+            LOG_FORMAT: json
 
             # Delegate ML scoring to the warm scorer over HTTP rather than spawning dotnet.
             # With this set the API never reads the model files, so they stay in the scorer image.
@@ -117,6 +120,7 @@ services:
         environment:
             DB_CONNECTION_STRING: ${DB_CONNECTION_STRING}
             Server__Port: 4021
+            LOG_FORMAT: json
 
             # Trained models are downloaded from S3 at startup rather than baked into the image
             # (they are gitignored, and Coolify builds from a git clone). Publish them with
@@ -169,6 +173,7 @@ services:
             AMAZON_COOKIES_S3_REGION: ${AMAZON_COOKIES_S3_REGION:-us-east-1}
             AMAZON_COOKIES_S3_FORCE_PATH_STYLE: ${AMAZON_COOKIES_S3_FORCE_PATH_STYLE:-true}
             AMAZON_DOMAIN: ${AMAZON_DOMAIN:-amazon.com}
+            LOG_FORMAT: json
         # /health never touches Amazon or S3, so this only says the process is serving.
         healthcheck:
             test:
@@ -234,6 +239,8 @@ services:
             # infra/. A secret; anyone holding it can serve this hostname. Coolify holds it as
             # CLOUDFLARE_TUNNEL_TOKEN; cloudflared itself only reads the name TUNNEL_TOKEN.
             TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+            # cloudflared's own JSON logs (`--output json`): time, level, message, like docs/logging.md.
+            TUNNEL_LOG_OUTPUT: json
         depends_on:
             web:
                 condition: service_healthy

@@ -1,3 +1,6 @@
+// First: switches console output to single-line JSON (LOG_FORMAT=json) before any other module loads.
+import '@budget-tools/logging/json-console';
+
 import env from 'env-var';
 
 import { createDatabase } from './createDatabase';
